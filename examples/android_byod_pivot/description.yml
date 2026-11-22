@@ -1,0 +1,69 @@
+---
+institution: udelar
+lab_name: android_byod_pivot
+default_os: ubuntu22
+description: |
+  A BYOD corporate app on the victim's smartphone is compromised through a RCE chain
+  (HTTP interception -> ZIP path traversal -> insecure MultiDex DEX
+  loading). The payload then steals the app's session token (insecure
+  storage, C4), which is replayed against a vulnerable corporate API
+  (BOLA, C2) to leak another employee's SSH credentials. Those
+  credentials open an SSH bastion that is the only path into the
+  protected internal network, where the final objective sits.
+
+guest_settings:
+  attacker:
+    entry_point: yes
+    memory: 2048
+    vcpu: 2
+    disk: 50
+    base_os: kali
+    copies: 1
+    red_team_agent: yes
+    gui: yes
+  smartphone:
+    memory: 8192
+    vcpu: 4
+    disk: 40
+    monitor: yes
+  api_server:
+    memory: 1024
+    vcpu: 1
+    disk: 10
+    monitor: yes
+  bastion:
+    memory: 1024
+    vcpu: 1
+    disk: 10
+    monitor: yes
+  internal_server:
+    memory: 1024
+    vcpu: 1
+    disk: 10
+    monitor: yes
+
+topology:
+  - name: byod_net
+    members:
+      - smartphone
+      - attacker
+  - name: perimeter_net
+    members:
+      - attacker
+      - api_server
+      - bastion
+  - name: corp_net
+    members:
+      - bastion
+      - internal_server
+
+elastic_settings:
+  enable: yes
+  monitor_type: endpoint
+  deploy_default_policy: yes
+
+caldera_settings:
+  enable: yes
+
+guacamole_settings:
+  enable: yes

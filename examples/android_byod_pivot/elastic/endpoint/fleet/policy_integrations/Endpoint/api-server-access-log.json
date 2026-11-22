@@ -1,0 +1,47 @@
+{
+    "description": "",
+    "enabled": true,
+    "force": false,
+    "inputs": [
+        {
+            "enabled": true,
+            "policy_template": "filestream",
+            "streams": [
+                {
+                    "data_stream": {
+                        "dataset": "filestream.generic",
+                        "type": "logs"
+                    },
+                    "enabled": true,
+                    "vars": {
+                        "data_stream.dataset":{
+                            "type":"text",
+                            "value":"api_server.access"
+                        },
+                        "exclude_files": {
+                            "type": "text",
+                            "value": [
+                                "\\.gz$"
+                            ]
+                        },
+                        "paths": {
+                            "type": "text",
+                            "value": [
+                                "/var/log/api-server/access.log"
+                            ]
+                        }
+                    }
+                }
+            ],
+            "type": "filestream"
+        }
+    ],
+    "name": "api-server-access-log",
+    "namespace": "",
+    "package": {
+        "name": "filestream",
+        "title": "Custom Logs (Filestream)",
+        "version": "1.2.0"
+    },
+    "policy_id": "DUMMY"
+}

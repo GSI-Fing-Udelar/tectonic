@@ -1,0 +1,28 @@
+---
+base_lab: android_byod_pivot
+institution: udelar
+lab_edition_name: android_byod_pivot
+instance_number: 1
+student_prefix: student
+create_students_passwords: true
+teacher_pubkey_dir: teacher_pubkeys/
+student_pubkey_dir: student_pubkeys/
+random_seed: 378374hdf9udf
+
+elastic_settings:
+  enable: yes
+  memory: 10240
+  vpcu: 2
+  disk: 50
+
+caldera_settings:
+  enable: yes
+  memory: 2048
+  vpcu: 1
+  disk: 20
+
+guacamole_settings:
+  enable: yes
+  memory: 2048
+  vpcu: 1
+  disk: 20

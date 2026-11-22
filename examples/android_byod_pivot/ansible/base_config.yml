@@ -1,0 +1,264 @@
+- name: Attacker base configuration
+  hosts: attacker
+  tasks:
+    - name: Update apt cache
+      ansible.builtin.apt:
+        update_cache: true
+      when: ansible_facts['distribution'] == "Ubuntu"
+    - name: Install attacker tools
+      ansible.builtin.package:
+        state: present
+        name:
+          - python3
+          - python3-pip
+          - sshpass
+          - curl
+          - jq
+          - android-tools-adb
+          - mitmproxy
+          - remmina
+    - name: Create attacker tools directory
+      ansible.builtin.file:
+        path: /opt/attacker-tools
+        state: directory
+        mode: "0755"
+    - name: Copy attacker scripts
+      ansible.builtin.copy:
+        src: "files/attacker/{{ item }}"
+        dest: "/opt/attacker-tools/{{ item }}"
+        mode: "0755"
+      loop:
+        - exfil_listener.py
+        - bola_enum.sh
+        - mitm_inject.py
+        - build_update_zip.py
+    - name: Copy the malicious-payload secondary DEX
+      ansible.builtin.copy:
+        src: ../apps/malicious-payload/classes2.dex
+        dest: /opt/attacker-tools/classes2.dex
+        mode: "0644"
+    - name: Build the malicious update ZIP mitm_inject.py will serve
+      ansible.builtin.command: "python3 /opt/attacker-tools/build_update_zip.py"
+      args:
+        creates: /opt/attacker-tools/update_package.zip
+    - name: Install exfiltration listener service
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/exfil_listener.service
+        mode: "0644"
+        content: |
+          [Unit]
+          Description=Token exfiltration listener (stage 4)
+          After=network.target
+
+          [Service]
+          Type=simple
+          ExecStart=/usr/bin/python3 /opt/attacker-tools/exfil_listener.py
+          Restart=on-failure
+
+          [Install]
+          WantedBy=multi-user.target
+    - name: Install mitmproxy service
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/mitm_inject.service
+        mode: "0644"
+        content: |
+          [Unit]
+          Description=mitmproxy RCE injection (stages 1-2)
+          After=network.target
+
+          [Service]
+          Type=simple
+          WorkingDirectory=/opt/attacker-tools
+          ExecStart=/usr/bin/mitmdump -s mitm_inject.py --listen-port 8080
+          Restart=on-failure
+
+          [Install]
+          WantedBy=multi-user.target
+    - name: Reload systemd
+      ansible.builtin.systemd:
+        daemon_reload: true
+    - name: Enable attacker services
+      ansible.builtin.systemd:
+        name: "{{ item }}"
+        enabled: true
+        state: started
+      loop:
+        - exfil_listener
+        - mitm_inject
+
+- name: Smartphone base configuration
+  hosts: smartphone
+  become: yes
+  roles:
+    - role: tectonic.android.install
+      vars:
+        android_user: "{{ ansible_user }}"
+        api_level: "30"
+        avd_device: "pixel"
+        vnc_port: 5902
+        vnc_pass: "tectonic"
+  tasks:
+    - name: Create apps directory
+      ansible.builtin.file:
+        path: /opt/apps
+        state: directory
+        mode: "0755"
+    - name: Copy corporate app APK to the guest (installed later, in after_clone)
+      ansible.builtin.copy:
+        src: ../apps/corp-app/corp-app.apk
+        dest: /opt/apps/corp-app.apk
+        mode: "0644"
+    - name: Create Android log directory
+      ansible.builtin.file:
+        path: /var/log/android
+        state: directory
+        owner: "{{ ansible_user }}"
+        mode: "0755"
+    - name: Install periodic corp-app relaunch script
+      ansible.builtin.copy:
+        dest: /usr/local/bin/relaunch_corp_app.sh
+        mode: "0755"
+        content: |
+          #!/bin/sh
+          ADB=/home/{{ ansible_user }}/Android/platform-tools/adb
+          "$ADB" shell am force-stop com.corp.lab.app
+          "$ADB" shell monkey -p com.corp.lab.app -c android.intent.category.LAUNCHER 1
+    - name: Install corp-app relaunch service
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/corp_app_relaunch.service
+        mode: "0644"
+        content: |
+          [Unit]
+          Description=Relaunch corp-app (simulates normal user activity)
+          After=android_emulator.service
+          Requires=android_emulator.service
+
+          [Service]
+          Type=oneshot
+          User={{ ansible_user }}
+          ExecStart=/usr/local/bin/relaunch_corp_app.sh
+    - name: Install corp-app relaunch timer
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/corp_app_relaunch.timer
+        mode: "0644"
+        content: |
+          [Unit]
+          Description=Periodically relaunch corp-app
+
+          [Timer]
+          OnBootSec=3min
+          OnUnitActiveSec=3min
+
+          [Install]
+          WantedBy=timers.target
+    - name: Reload systemd (relaunch timer)
+      ansible.builtin.systemd:
+        daemon_reload: true
+    - name: Enable corp-app relaunch timer
+      ansible.builtin.systemd:
+        name: corp_app_relaunch.timer
+        enabled: true
+        state: started
+
+- name: API server base configuration
+  hosts: api_server
+  tasks:
+    - name: Update apt cache
+      ansible.builtin.apt:
+        update_cache: true
+      when: ansible_facts['distribution'] == "Ubuntu"
+    - name: Install Flask
+      ansible.builtin.package:
+        name:
+          - python3
+          - python3-flask
+        state: present
+    - name: Create api-server directory
+      ansible.builtin.file:
+        path: /opt/api-server
+        state: directory
+        mode: "0755"
+    - name: Create api-server structured log directory
+      ansible.builtin.file:
+        path: /var/log/api-server
+        state: directory
+        mode: "0755"
+    - name: Copy api-server application
+      ansible.builtin.copy:
+        src: files/api-server/app.py
+        dest: /opt/api-server/app.py
+        mode: "0644"
+    - name: Install api-server systemd service
+      ansible.builtin.copy:
+        src: files/api-server/bola_api.service
+        dest: /etc/systemd/system/bola_api.service
+        mode: "0644"
+    - name: Install api-server access log logrotate policy
+      ansible.builtin.copy:
+        dest: /etc/logrotate.d/api-server
+        mode: "0644"
+        content: |
+          /var/log/api-server/access.log {
+            daily
+            rotate 3
+            compress
+            missingok
+            notifempty
+            copytruncate
+          }
+    - name: Reload systemd
+      ansible.builtin.systemd:
+        daemon_reload: true
+    - name: Enable api-server service
+      ansible.builtin.systemd:
+        name: bola_api
+        enabled: true
+
+- name: Bastion base configuration
+  hosts: bastion
+  tasks:
+    - name: Update apt cache
+      ansible.builtin.apt:
+        update_cache: true
+      when: ansible_facts['distribution'] == "Ubuntu"
+    - name: Ensure openssh-server and sshpass are installed
+      ansible.builtin.package:
+        name:
+          - openssh-server
+          - sshpass
+        state: present
+    - name: Enable SSH password authentication and TCP forwarding
+      block:
+        - name: Find drop-in SSH config files
+          ansible.builtin.find:
+            paths: /etc/ssh/sshd_config.d
+            file_type: file
+          register: ssh_config
+        - name: Set PasswordAuthentication yes
+          ansible.builtin.lineinfile:
+            path: "{{ item.path }}"
+            regex: "^\\s*#?\\s*PasswordAuthentication"
+            line: "PasswordAuthentication yes"
+          with_items:
+            - "{{ ssh_config['files'] }}"
+            - { path: "/etc/ssh/sshd_config" }
+        - name: Set AllowTcpForwarding yes
+          ansible.builtin.lineinfile:
+            path: "/etc/ssh/sshd_config"
+            regex: "^\\s*#?\\s*AllowTcpForwarding"
+            line: "AllowTcpForwarding yes"
+      notify: "Restart sshd"
+  handlers:
+    - name: Restart sshd
+      ansible.builtin.service:
+        name: ssh
+        state: restarted
+
+- name: Internal server base configuration
+  hosts: internal_server
+  tasks:
+    - name: Create internal resource directory
+      ansible.builtin.file:
+        path: /srv/internal
+        state: directory
+        mode: "0755"

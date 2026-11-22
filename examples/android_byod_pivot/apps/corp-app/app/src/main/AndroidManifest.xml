@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.corp.lab.app">
+
+    <!--
+      Internet is required for the login call and the (vulnerable)
+      update check. No other permission is needed: both the token
+      theft (stage 4) and the dynamic code loading (stage 3) operate
+      entirely within this app's own private storage/UID - that is
+      the point of the RCE.
+    -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <application
+        android:name=".CorpApplication"
+        android:allowBackup="false"
+        android:label="Corp App"
+        android:icon="@android:drawable/sym_def_app_icon"
+        android:usesCleartextTraffic="true"
+        android:theme="@style/AppTheme">
+        <!--
+          usesCleartextTraffic="true": the login call (stage 1 target)
+          and the update check (stage 1-2) are intentionally plain
+          HTTP - that is the vulnerability under test, not an
+          oversight. android:debuggable is injected automatically by
+          the "debug" build type (see app/build.gradle); do not set it
+          here, and do not build/install the "release" variant for
+          this lab.
+        -->
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

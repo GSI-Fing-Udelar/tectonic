@@ -1,0 +1,19 @@
+name: BYOD Pivot
+description: >-
+  Automate stages 4-7 of the android_byod_pivot scenario: harvest the
+  token the compromised corp-app exfiltrated, abuse the BOLA flaw in
+  the corporate API to find the privileged employee record, leak that
+  employee's reused bastion/SSH credentials, pivot through the bastion
+  into corp_net with a nested SSH hop, and read the objective on
+  internal-server.
+atomic_ordering:
+- 3e7b6f2a-9c4d-4e18-9a71-1d6cf0b8a425
+- 70a495b5-f235-491a-ad01-43bb9a28931a
+- 98d5748e-bac1-40e5-ac71-a2b7c6ac2186
+- 8e80c88d-0058-4133-ae5a-58552b944f39
+- 7456467a-b82f-469f-9be8-db1e438d5e25
+- df1c3913-5fda-4fec-a70c-e9058f0581c5
+- fbb82467-8110-4ef0-8d80-956026148bdf
+- d90b0e98-2597-4c33-bac9-27b4dd3efbe8
+adversary_id: 4088147a-e054-4614-8074-fa9395d323c6
+objective: 495a9828-cab1-44dd-a0ca-66e58177d8cc

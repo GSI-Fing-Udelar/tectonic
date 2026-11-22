@@ -1,0 +1,25 @@
+{
+  "priority": 500,
+  "template": {
+    "settings": {
+      "index": {
+        "mode": "standard",
+        "default_pipeline": "logs-android.logcat@custom"
+      }
+    }
+  },
+  "index_patterns": [
+    "logs-android.logcat-*"
+  ],
+  "data_stream": {
+    "hidden": false,
+    "allow_custom_routing": false
+  },
+  "composed_of": [
+    "logs-mappings",
+    "logs-settings",
+    "ecs@mappings",
+    "logs@mappings"
+  ],
+  "ignore_missing_component_templates": []
+}

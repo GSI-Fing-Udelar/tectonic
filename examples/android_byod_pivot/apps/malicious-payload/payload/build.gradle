@@ -1,0 +1,27 @@
+// Built as an Android *library* module purely so that `assembleDebug`
+// produces something containing a plain classes.dex we can lift out
+// (see ../README.md, Option A). It is never installed as an app and
+// has no manifest components of its own beyond the bare minimum AGP
+// requires.
+apply plugin: 'com.android.library'
+
+android {
+    namespace 'com.corp.lab.payload'
+    compileSdk 30
+
+    defaultConfig {
+        minSdk 24
+        targetSdk 30
+    }
+
+    buildTypes {
+        debug {
+            minifyEnabled false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+}

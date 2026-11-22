@@ -1,0 +1,57 @@
+{
+    "description": "",
+    "enabled": true,
+    "force": false,
+    "inputs": [
+        {
+            "enabled": true,
+            "policy_template": "filestream",
+            "streams": [
+                {
+                    "data_stream": {
+                        "dataset": "filestream.generic",
+                        "type": "logs"
+                    },
+                    "enabled": true,
+                    "vars": {
+                        "data_stream.dataset":{
+                            "type":"text",
+                            "value":"android.logcat"
+                        },
+                        "pipeline":{
+                            "type": "text",
+                            "value": [
+                                "logs-android.logcat@custom"
+                            ]
+                        },
+                        "exclude_files": {
+                            "type": "text",
+                            "value": [
+                                "\\.gz$"
+                            ]
+                        },
+                        "parsers": {
+                            "type": "yaml",
+                            "value": "- multiline:\n    type: pattern\n    pattern: '^\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}\\.\\d{3}'\n    negate: true\n    match: after\n"
+                        },
+                        "paths": {
+                            "type": "text",
+                            "value": [
+                                "/var/log/android/logcat.log"
+                            ]
+                        }
+                    }
+                }
+            ],
+            "type": "filestream"
+        }
+    ],
+    "name": "android-logcat",
+    "namespace": "",
+    "package": {
+        "name": "filestream",
+        "title": "Custom Logs (Filestream)",
+        "version": "1.2.0"
+    },
+    "policy_id": "DUMMY"
+}

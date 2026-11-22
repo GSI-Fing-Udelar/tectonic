@@ -1,0 +1,23 @@
+{
+  "processors": [
+    {
+      "json": {
+        "field": "message",
+        "target_field": "api",
+        "ignore_failure": true
+      }
+    },
+    {
+      "set": {
+        "field": "@timestamp",
+        "copy_from": "api.@timestamp"
+      }
+    },
+    {
+      "set": {
+        "field": "source.ip",
+        "copy_from": "api.source_ip"
+      }
+    }
+  ]
+}

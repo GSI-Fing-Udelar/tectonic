@@ -1,0 +1,147 @@
+- name: API server after-clone configuration
+  hosts: api_server
+  tasks:
+    - name: Generate decoy employee records
+      ansible.builtin.set_fact:
+        decoy_employees: >-
+          {{ decoy_employees | default([]) +
+             [{'id': item, 'username': 'employee' ~ item,
+               'password': 999999999 | random(seed=random_seed ~ item) | string,
+               'department': ['Sales','Support','Engineering','HR'] | random(seed=random_seed ~ item)}] }}
+      loop: "{{ range(100, 161) | reject('equalto', parameters['target_employee']['id']) | list }}"
+    - name: Write employees.json for this instance
+      ansible.builtin.copy:
+        dest: /opt/api-server/employees.json
+        mode: "0644"
+        content: >-
+          {{ (decoy_employees +
+              [parameters['target_employee'] |
+               combine({'notes': 'Remote bastion/SSH access granted - IT ticket #4471'})])
+             | to_nice_json }}
+    - name: (Re)start api-server now that data is seeded
+      ansible.builtin.systemd:
+        name: bola_api
+        state: restarted
+    - name: Log in to api-server as the target employee
+      ansible.builtin.uri:
+        url: "http://localhost:5000/login"
+        method: POST
+        body_format: json
+        body:
+          username: "{{ parameters['target_employee']['username'] }}"
+          password: "{{ parameters['target_employee']['password'] }}"
+        status_code: 200
+      register: corp_app_login
+
+- name: Bastion after-clone configuration
+  hosts: bastion
+  tasks:
+    - name: Create target employee account
+      ansible.builtin.user:
+        name: "{{ parameters['target_employee']['username'] }}"
+        password: "{{ parameters['target_employee']['password'] | password_hash('sha512') }}"
+        comment: "{{ parameters['target_employee']['fullname'] }} ({{ parameters['target_employee']['department'] }})"
+        shell: /bin/bash
+        create_home: yes
+    - name: Add names to /etc/hosts
+      ansible.builtin.blockinfile:
+        path: /etc/hosts
+        insertafter: EOF
+        block: |
+          {{ networks['corpnet']['members']['internal_server']['1'] }} internal-server
+
+- name: Internal server after-clone configuration
+  hosts: internal_server
+  tasks:
+    - name: Create target employee account (same credentials as bastion)
+      ansible.builtin.user:
+        name: "{{ parameters['target_employee']['username'] }}"
+        password: "{{ parameters['target_employee']['password'] | password_hash('sha512') }}"
+        comment: "{{ parameters['target_employee']['fullname'] }} ({{ parameters['target_employee']['department'] }})"
+        shell: /bin/bash
+        create_home: yes
+    - name: Install the objective resource
+      ansible.builtin.copy:
+        dest: /srv/internal/quarterly_report.txt
+        owner: "{{ parameters['target_employee']['username'] }}"
+        group: "{{ parameters['target_employee']['username'] }}"
+        mode: "0640"
+        content: |
+          CONFIDENTIAL - Quarterly financial report (draft)
+          ---------------------------------------------------
+          {{ parameters['flags'] }}
+
+- name: Attacker after-clone configuration
+  hosts: attacker
+  tasks:
+    - name: Write targets.env for this instance
+      ansible.builtin.copy:
+        dest: /opt/attacker-tools/targets.env
+        mode: "0644"
+        content: |
+          API_SERVER_HOST=api-server
+          BASTION_HOST=bastion
+          INTERNAL_SERVER_HOST=internal-server
+          # Populated manually by the student once stages 1-4 succeed:
+          # STOLEN_TOKEN=
+          # TARGET_EMPLOYEE_ID=
+          # TARGET_EMPLOYEE_PASSWORD=
+    - name: Add names to /etc/hosts
+      ansible.builtin.blockinfile:
+        path: /etc/hosts
+        insertafter: EOF
+        block: |
+          {{ networks['byodnet']['members']['attacker']['1'] }} attacker
+          {{ networks['perimeternet']['members']['api_server']['1'] }} api-server
+          {{ networks['perimeternet']['members']['bastion']['1'] }} bastion
+
+- name: Smartphone after-clone configuration
+  hosts: smartphone
+  vars:
+    adb: "/home/{{ ansible_user }}/Android/platform-tools/adb"
+  tasks:
+    - name: Wait for the emulator to be ready
+      ansible.builtin.command: "{{ adb }} wait-for-device"
+      changed_when: false
+    - name: Wait for boot to finish
+      ansible.builtin.shell: |
+        until [ "$({{ adb }} shell getprop sys.boot_completed | tr -d '\r')" = "1" ]; do sleep 2; done
+      changed_when: false
+    - name: Point the device's HTTP proxy at attacker (mitmproxy)
+      ansible.builtin.command: >-
+        {{ adb }} shell settings put global http_proxy
+        {{ networks['byodnet']['members']['attacker']['1'] }}:8080
+      changed_when: true
+    - name: Install the corporate app APK
+      ansible.builtin.command: "{{ adb }} install -r -g /opt/apps/corp-app.apk"
+      changed_when: true
+    - name: Build the SharedPreferences file corp-app expects (TokenStore's 'auth' prefs)
+      ansible.builtin.set_fact:
+        corp_app_auth_xml: |
+          <?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+          <map>
+              <string name="token">{{ hostvars[groups['api_server'][0]]['corp_app_login']['json']['token'] }}</string>
+              <string name="employee_id">{{ hostvars[groups['api_server'][0]]['corp_app_login']['json']['token'] }}</string>
+          </map>
+    - name: Stage the pre-seeded session file on the smartphone host
+      ansible.builtin.copy:
+        content: "{{ corp_app_auth_xml }}"
+        dest: /tmp/auth.xml
+        mode: "0644"
+    - name: Push the pre-seeded session onto the device
+      ansible.builtin.command: "{{ adb }} push /tmp/auth.xml /data/local/tmp/auth.xml"
+      changed_when: true
+    - name: Install it into corp-app's private storage (it's the employee's own BYOD phone, already logged in)
+      ansible.builtin.command: >-
+        {{ adb }} shell "run-as com.corp.lab.app sh -c
+        'mkdir -p shared_prefs && cp /data/local/tmp/auth.xml shared_prefs/auth.xml'"
+      changed_when: true
+    - name: Clean up the staged session file
+      ansible.builtin.command: "{{ adb }} shell rm -f /data/local/tmp/auth.xml; rm -f /tmp/auth.xml"
+      changed_when: true
+    - name: Add names to /etc/hosts
+      ansible.builtin.blockinfile:
+        path: /etc/hosts
+        insertafter: EOF
+        block: |
+          {{ networks['byodnet']['members']['attacker']['1'] }} attacker

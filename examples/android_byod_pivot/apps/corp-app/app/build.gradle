@@ -1,0 +1,41 @@
+apply plugin: 'com.android.application'
+
+android {
+    namespace 'com.corp.lab.app'
+    compileSdk 30
+
+    defaultConfig {
+        applicationId "com.corp.lab.app"
+        minSdk 24
+        targetSdk 30
+        versionCode 1
+        versionName "2.1.0"
+    }
+
+    buildTypes {
+        debug {
+            // Explicit for clarity: AGP already marks the debug variant
+            // debuggable, and this scenario *requires* it (run-as access
+            // to /data/data/com.corp.lab.app/shared_prefs/auth.xml, and
+            // the base RCE lab's own attach/debug flow).
+            debuggable true
+            minifyEnabled false
+        }
+        release {
+            // Not used by this lab - only the debug variant is built
+            // and installed (see ../README.md).
+            minifyEnabled false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+}
+
+dependencies {
+    implementation 'androidx.appcompat:appcompat:1.4.2'
+    // org.json is part of the Android platform SDK already (no
+    // dependency needed for AuthClient/UpdateChecker's JSON use).
+}

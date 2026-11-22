@@ -1,0 +1,19 @@
+{
+  "processors": [
+    {
+      "grok": {
+        "field": "message",
+        "patterns": [
+          "%{MONTHNUM:logcat.month}-%{MONTHDAY:logcat.day} %{TIME:logcat.time}\\s+%{NUMBER:process.pid}\\s+%{NUMBER:process.thread.id}\\s+%{WORD:log.level}\\s+%{DATA:logcat.tag}:\\s+%{GREEDYDATA:logcat.message}"
+        ],
+        "ignore_failure": true
+      }
+    },
+    {
+      "set": {
+        "field": "event.dataset",
+        "value": "android.logcat"
+      }
+    }
+  ]
+}

