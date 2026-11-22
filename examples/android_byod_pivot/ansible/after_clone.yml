@@ -121,7 +121,7 @@
           <?xml version='1.0' encoding='utf-8' standalone='yes' ?>
           <map>
               <string name="token">{{ hostvars[groups['api_server'][0]]['corp_app_login']['json']['token'] }}</string>
-              <string name="employee_id">{{ hostvars[groups['api_server'][0]]['corp_app_login']['json']['token'] }}</string>
+              <string name="employee_id">{{ hostvars[groups['api_server'][0]]['corp_app_login']['json']['employee_id'] }}</string>
           </map>
     - name: Stage the pre-seeded session file on the smartphone host
       ansible.builtin.copy:
